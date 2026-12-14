@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vending Machine — Mealy FSM Live Demo</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--green:#22c55e;--amber:#f59e0b;--red:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text);padding:20px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:360px 1fr;gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 12px;color:var(--accent)}
+  .machine{text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px 10px;background:#0b1220}
+  .amount{font-size:34px;font-weight:700;color:var(--accent)}
+  .label{color:var(--muted);font-size:12px}
+  .statepill{display:inline-block;padding:6px 14px;border-radius:999px;background:#0ea5e9;color:#fff;font-weight:700;margin:8px 0}
+  .lamp{display:inline-block;width:12px;height:12px;border-radius:50%;background:#334155;margin-right:6px;vertical-align:middle}
+  .lamp.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .lamp.amber.on{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+  button{cursor:pointer;border:1px solid var(--line);background:#0f172a;color:var(--text);border-radius:8px;padding:9px 12px;font-weight:600}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:#0284c7;border-color:#0284c7;color:#fff}
+  button.warn{background:#7f1d1d;border-color:#7f1d1d;color:#fff}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btnrow button{flex:1}
+  .coinbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .coinbtns button{padding:16px;font-size:17px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:6px 7px;text-align:center}
+  th{background:#0f172a;color:var(--accent)}
+  .pass{color:var(--green);font-weight:700}
+  .fail{color:var(--red);font-weight:700}
+  .scroll{overflow:auto;max-height:320px}
+  .hint{color:var(--muted);font-size:12.5px;line-height:1.5}
+  code{background:#0f172a;padding:1px 5px;border-radius:4px}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#14532d;color:#86efac}
+  .badge.bad{background:#7f1d1d;color:#fecaca}
+  svg text{fill:var(--text);font-size:12px}
+  svg .muted{fill:var(--muted)}
+</style>
+</head>
+<body>
+<h1>Vending Machine — Mealy FSM Live Demo</h1>
+<div class="sub">Item price = ₹15 &nbsp;|&nbsp; Coins: ₹5 / ₹10 &nbsp;|&nbsp; Same logic as <code>vending_machine_mealy.v</code> + <code>vending_machine_mealy_tb.v</code> &nbsp;|&nbsp; Run the identical Verilog on EDA Playground (Icarus Verilog) or ModelSim</div>
+
+<div class="grid">
+  <div>
+    <div class="card">
+      <h2>VENDING MACHINE</h2>
+      <div class="machine">
+        <div class="label">AMOUNT INSERTED</div>
+        <div class="amount" id="amount">₹0</div>
+        <div class="statepill" id="statePill">S0 — ₹0 (IDLE)</div>
+        <div class="row"><span><span class="lamp" id="lampDispense"></span>dispense</span><span id="txtDispense">0</span></div>
+        <div class="row"><span><span class="lamp amber" id="lampReturn5"></span>return5 (₹5 change)</span><span id="txtReturn5">0</span></div>
+        <div class="row" style="border:none"><span>Balance to pay</span><span id="balance">₹15</span></div>
+      </div>
+      <div class="coinbtns">
+        <button onclick="insertCoin(5)">Insert ₹5<br><small>coin5 = 1 for 1 clk</small></button>
+        <button onclick="insertCoin(10)">Insert ₹10<br><small>coin10 = 1 for 1 clk</small></button>
+      </div>
+      <div class="btnrow">
+        <button class="warn" onclick="resetSim()">Reset</button>
+        <button onclick="runScenario([5,5,5])">Play 5+5+5</button>
+        <button onclick="runScenario([10,10])">Play 10+10</button>
+      </div>
+      <div class="btnrow">
+        <button class="primary" onclick="runAllTests()">▶ Run All Self-Check Tests</button>
+      </div>
+      <div id="testResult" style="margin-top:10px;text-align:center"></div>
+      <p class="hint" style="margin-top:12px"><b>Mealy check:</b> <code>dispense</code> is 1 only in the clock cycle when the reaching coin is present — e.g. in S2 with <code>coin5=1</code>, or S1 with <code>coin10=1</code>. It is not a Moore output on state alone.</p>
+    </div>
+
+    <div class="card">
+      <h2>STATE DIAGRAM</h2>
+      <svg viewBox="0 0 340 150" width="100%">
+        <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#38bdf8"/></marker></defs>
+        <circle id="nodeS0" cx="55" cy="75" r="26" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+        <text x="55" y="72" text-anchor="middle" font-weight="bold">S0</text>
+        <text x="55" y="88" text-anchor="middle" class="muted">₹0</text>
+        <circle id="nodeS1" cx="170" cy="35" r="26" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+        <text x="170" y="32" text-anchor="middle" font-weight="bold">S1</text>
+        <text x="170" y="48" text-anchor="middle" class="muted">₹5</text>
+        <circle id="nodeS2" cx="285" cy="75" r="26" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+        <text x="285" y="72" text-anchor="middle" font-weight="bold">S2</text>
+        <text x="285" y="88" text-anchor="middle" class="muted">₹10</text>
+        <path d="M74,60 L146,42" stroke="#38bdf8" fill="none" marker-end="url(#arr)"/>
+        <text x="82" y="40" class="muted">coin5</text>
+        <path d="M68,92 C140,125 240,125 268,102" stroke="#38bdf8" fill="none" marker-end="url(#arr)"/>
+        <text x="140" y="128" class="muted">coin10</text>
+        <path d="M152,58 L78,68" stroke="#94a3b8" fill="none" marker-end="url(#arr)"/>
+        <text x="95" y="86" class="muted">RESET</text>
+        <path d="M196,48 L262,64" stroke="#38bdf8" fill="none" marker-end="url(#arr)"/>
+        <text x="202" y="42" class="muted">coin5</text>
+        <path d="M285,102 C285,138 60,138 55,104" stroke="#22c55e" fill="none" marker-end="url(#arr)"/>
+        <text x="150" y="146" fill="#22c55e">coin5 → dispense</text>
+        <path d="M262,64 L196,48" stroke="#94a3b8" fill="none" marker-end="url(#arr)"/>
+        <text x="215" y="72" class="muted">RESET</text>
+        <line x1="170" y1="62" x2="170" y2="110" stroke="#f59e0b"/>
+        <text x="176" y="82" class="muted">coin10 → dispense</text>
+        <text x="196" y="100" fill="#f59e0b">coin10 → dispense+₹5</text>
+        <path d="M278,55 C310,40 320,75 300,98" stroke="#f59e0b" fill="none" marker-end="url(#arr)"/>
+      </svg>
+      <p class="hint">Highlight = current state. Green/amber paths are the Mealy output transitions.</p>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>WAVEFORM (one column = one clock cycle)</h2>
+      <svg id="waveSvg" viewBox="0 0 760 210" width="100%" style="background:#020617;border:1px solid #334155;border-radius:8px"></svg>
+      <p class="hint">Rows: clk pulse → coin5 / coin10 input → state after clock → Mealy outputs during that input cycle. Insert a coin to extend the waveform.</p>
+    </div>
+
+    <div class="card">
+      <h2>TRANSITION LOG</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th>State before</th><th>Input</th><th>State after</th><th>dispense</th><th>return5</th><th>Amount</th><th>Result</th></tr></thead>
+          <tbody id="logBody"><tr><td colspan="8" style="color:#94a3b8">Reset the machine / insert a coin — rows will appear here.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>HOW TO RUN THE REAL VERILOG (EDA PLAYGROUND)</h2>
+      <p class="hint">
+        1. Open <b>eda-playground.com</b> → choose <b>Icarus Verilog</b>.<br>
+        2. Paste <code>verilog/vending_machine_mealy.v</code> in the Design file and <code>testbench/vending_machine_mealy_tb.v</code> as the testbench (top module <code>vending_machine_mealy_tb</code>).<br>
+        3. Click <b>Run</b> — you should see 8× PASS and <code>ALL TESTS PASSED</code>.<br>
+        4. In ModelSim: <code>vlib work</code> → <code>vlog vending_machine_mealy.v vending_machine_mealy_tb.v</code> → <code>vsim vending_machine_mealy_tb</code> → <code>add wave -r /*</code> → <code>run -all</code>.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- Exact replica of the Verilog Mealy logic ----
+let state, amount, step, history, busy;
+function resetSim(){
+  state='S0'; amount=0; step=0; history=[]; busy=false;
+  document.getElementById('logBody').innerHTML='<tr><td colspan="8" style="color:#94a3b8">Reset done — insert a coin to begin.</td></tr>';
+  document.getElementById('testResult').innerHTML='';
+  render();
+}
+function fsm(state, c5, c10){
+  // returns {next, dispense, return5}
+  if(state==='S0'){
+    if(c5) return {next:'S1', dispense:0, return5:0};
+    if(c10) return {next:'S2', dispense:0, return5:0};
+  }
+  if(state==='S1'){
+    if(c5) return {next:'S2', dispense:0, return5:0};
+    if(c10) return {next:'S0', dispense:1, return5:0};
+  }
+  if(state==='S2'){
+    if(c5) return {next:'S0', dispense:1, return5:0};
+    if(c10) return {next:'S0', dispense:1, return5:1};
+  }
+  return {next:state, dispense:0, return5:0};
+}
+const stateAmount={S0:0,S1:5,S2:10};
+const stateName={S0:'S0 — ₹0 (IDLE)',S1:'S1 — ₹5 accumulated',S2:'S2 — ₹10 accumulated'};
+
+function insertCoin(coin){
+  const before=state;
+  const r=fsm(before, coin===5?1:0, coin===10?1:0);
+  // amount after: if dispense, machine resets to 0 (change handled by return5)
+  const newAmount = r.dispense ? 0 : stateAmount[r.next];
+  step++;
+  history.push({step, before, c5:coin===5?1:0, c10:coin===10?1:0, after:r.next, dispense:r.dispense, return5:r.return5, amount:newAmount});
+  state=r.next; amount=newAmount;
+  render();
+  return r;
+}
+function render(){
+  document.getElementById('amount').textContent='₹'+amount;
+  document.getElementById('statePill').textContent=stateName[state];
+  document.getElementById('balance').textContent = amount>=15 ? '₹0 — paid' : '₹'+(15-amount);
+  const last=history[history.length-1];
+  const d=last?last.dispense:0, r5=last?last.return5:0;
+  document.getElementById('lampDispense').className='lamp'+(d?' on':'');
+  document.getElementById('lampReturn5').className='lamp amber'+(r5?' on':'');
+  document.getElementById('txtDispense').textContent=d;
+  document.getElementById('txtReturn5').textContent=r5;
+  ['S0','S1','S2'].forEach(s=>{
+    const n=document.getElementById('node'+s);
+    n.setAttribute('fill', s===state ? '#075985' : '#0f172a');
+    n.setAttribute('stroke-width', s===state ? '4' : '2');
+  });
+  // Log table
+  const tb=document.getElementById('logBody');
+  if(history.length===0){ tb.innerHTML='<tr><td colspan="8" style="color:#94a3b8">Reset done — insert a coin to begin.</td></tr>'; }
+  else{
+    tb.innerHTML=history.map(h=>'<tr><td>'+h.step+'</td><td>'+h.before+'</td><td>'+(h.c5?'₹5':'')+(h.c10?'₹10':'')+'</td><td>'+h.after+'</td><td>'+(h.dispense?'<span class="pass">1</span>':'0')+'</td><td>'+(h.return5?'<span class="pass">1</span>':'0')+'</td><td>₹'+h.amount+'</td><td>'+(h.dispense?(h.return5?'<span class="pass">DISPENSE + ₹5 change</span>':'<span class="pass">DISPENSE</span>'):'—')+'</td></tr>').join('');
+  }
+  drawWave();
+}
+function drawWave(){
+  const svg=document.getElementById('waveSvg');
+  const rows=['coin5','coin10','state','dispense','return5'];
+  const labels={coin5:'coin5',coin10:'coin10',state:'state[1:0]',dispense:'dispense',return5:'return5'};
+  const x0=110, w=52, y0=18, rh=36;
+  let s='<text x="10" y="14" fill="#94a3b8" font-size="11">clk →</text>';
+  rows.forEach((r,i)=>{ s+='<text x="10" y="'+(y0+i*rh+20)+'" fill="#e2e8f0" font-size="12">'+labels[r]+'</text>'; s+='<line x1="0" y1="'+(y0+i*rh+rh-4)+'" x2="760" y2="'+(y0+i*rh+rh-4)+'" stroke="#1e293b"/>'; });
+  if(history.length===0){
+    s+='<text x="300" y="110" fill="#64748b">No cycles yet — insert a coin</text>';
+  } else {
+    history.forEach((h,i)=>{
+      const x=x0+i*w;
+      // clk pulse
+      s+='<path d="M'+x+','+(y0+10)+' v-6 h12 v6 h12 v-6" stroke="#38bdf8" fill="none" stroke-width="1.5"/>';
+      const drawBit=(row,val,color)=>{ const y=y0+row*rh; const yy=val? y+6 : y+22; return '<rect x="'+(x+2)+'" y="'+yy+'" width="'+(w-6)+'" height="4" fill="'+color+'"/>'; };
+      s+=drawBit(0,h.c5,'#f59e0b'); s+=drawBit(1,h.c10,'#f59e0b');
+      s+=drawBit(3,h.dispense,'#22c55e'); s+=drawBit(4,h.return5,'#f59e0b');
+      const sy=y0+2*rh;
+      s+='<text x="'+(x+4)+'" y="'+(sy+20)+'" fill="#38bdf8" font-size="11">'+h.before+'→'+h.after+'</text>';
+      s+='<line x1="'+x+'" y1="10" x2="'+x+'" y2="200" stroke="#1e293b"/>';
+    });
+  }
+  svg.innerHTML=s;
+}
+async function runScenario(coins){
+  if(busy) return; busy=true; resetSim(); busy=true;
+  for(const c of coins){ await new Promise(r=>setTimeout(r,550)); insertCoin(c); }
+  busy=false;
+}
+// Self-check tests — mirrors the Verilog testbench exactly
+async function runAllTests(){
+  if(busy) return; busy=true;
+  const tests=[
+    {name:'5+5+5 dispense on 3rd', coins:[5,5,5], expect:[{d:0,r:0},{d:0,r:0},{d:1,r:0}]},
+    {name:'10+10 dispense+₹5 change', coins:[10,10], expect:[{d:0,r:0},{d:1,r:1}]},
+    {name:'5+10 dispense, no change', coins:[5,10], expect:[{d:0,r:0},{d:1,r:0}]},
+    {name:'single 10 no dispense', coins:[10], expect:[{d:0,r:0}]},
+  ];
+  let passed=0, total=0; const lines=[];
+  for(const t of tests){
+    resetSim(); busy=true;
+    for(let i=0;i<t.coins.length;i++){
+      const r=insertCoin(t.coins[i]); total++;
+      const ok=(r.dispense===t.expect[i].d && r.return5===t.expect[i].r);
+      if(ok) passed++;
+      lines.push((ok?'PASS':'FAIL')+' — '+t.name+' step '+(i+1)+': dispense='+r.dispense+' return5='+r.return5);
+      await new Promise(res=>setTimeout(res,350));
+    }
+  }
+  busy=false;
+  const allOk = passed===total;
+  document.getElementById('testResult').innerHTML='<span class="badge'+(allOk?'':' bad')+'">'+passed+' / '+total+' checks passed — '+(allOk?'ALL TESTS PASSED':'SOME FAILED')+'</span><div style="text-align:left;font-size:12px;margin-top:8px;color:#94a3b8">'+lines.join('<br>')+'</div>';
+}
+resetSim();
+</script>
+</body>
+</html>

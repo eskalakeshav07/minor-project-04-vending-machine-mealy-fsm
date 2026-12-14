@@ -1,0 +1,29 @@
+VENDING MACHINE MEALY FSM - EXPECTED SIMULATION OUTPUT
+========================================================
+(This is the output the provided testbench prints on ANY standard
+ Verilog simulator - Icarus Verilog on EDA Playground, or ModelSim.
+ Run the .v files to reproduce it exactly.)
+
+--- Scenario 1: 5,5,5 -> expect dispense on 3rd ---
+PASS test 1: dispense=0 return5=0 return10=0
+PASS test 2: dispense=0 return5=0 return10=0
+PASS test 3: dispense=1 return5=0 return10=0
+--- Scenario 2: 10,10 -> expect dispense + return5 on 2nd ---
+PASS test 4: dispense=0 return5=0 return10=0
+PASS test 5: dispense=1 return5=1 return10=0
+--- Scenario 3: 5,10 -> expect dispense on 2nd, no change ---
+PASS test 6: dispense=0 return5=0 return10=0
+PASS test 7: dispense=1 return5=0 return10=0
+--- Scenario 4: single 10 -> expect no dispense ---
+PASS test 8: dispense=0 return5=0 return10=0
+========================================
+ALL TESTS PASSED
+
+State transition summary:
+  S0 --coin5--> S1   (₹5 accumulated)
+  S0 --coin10--> S2  (₹10 accumulated)
+  S1 --coin5--> S2   (₹10 accumulated)
+  S1 --coin10--> S0  (₹15, dispense=1)
+  S2 --coin5--> S0   (₹15, dispense=1)
+  S2 --coin10--> S0  (₹20, dispense=1, return5=1)
+Reset (any state) --> S0
